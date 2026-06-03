@@ -1,0 +1,58 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Temporarily using SQLite to unblock development until a Neon PostgreSQL connection string is provided.
+// To switch to Neon, change provider to "postgresql" and update DATABASE_URL in .env
+datasource db {
+  provider = "postgresql"
+  url      = env("POSTGRES_PRISMA_URL")
+  directUrl = env("POSTGRES_URL_NON_POOLING")
+}
+
+// Note: Prisma on SQLite doesn't natively support Enums at the DB level, but Prisma handles it at the application layer.
+// When switching to PostgreSQL, these will become native enums.
+
+model Company {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  salaries  Salary[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Salary {
+  id                 String            @id @default(cuid())
+  
+  // Denormalized fields per data contract
+  company            String            
+  company_slug       String            
+  
+  // Optional link to Company model for relational queries
+  companyId          String?           
+  CompanyRef         Company?          @relation(fields: [companyId], references: [id])
+  
+  role               String
+  level_standardized String            // Enum: L3, L4, L5, L6, SDE_I, SDE_II, SDE_III, Staff, Principal, IC4, IC5
+  location           String
+  currency           String            // Enum: INR, USD, GBP, EUR
+  experience_years   Int
+  
+  base_salary        Int
+  bonus              Int               @default(0)
+  stock              Int               @default(0)
+  total_compensation Int               // Computed server-side
+  
+  source             String            // Enum: CONTRIBUTOR, SCRAPED, AI_INFERRED
+  confidence_score   Float
+  
+  submitted_at       DateTime          @default(now())
+  is_verified        Boolean           @default(false)
+
+  @@index([company_slug])
+  @@index([role])
+}
